@@ -1,6 +1,4 @@
-[![](https://jitpack.io/v/leavesCZY/KVHolder.svg)](https://jitpack.io/#leavesCZY/KVHolder)
-
-## 一、引入
+## 一、引入 [![](https://jitpack.io/v/leavesCZY/KVHolder.svg)](https://jitpack.io/#leavesCZY/KVHolder)
 
 ```groovy
 allprojects {
