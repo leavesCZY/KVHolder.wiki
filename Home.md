@@ -1,3 +1,7 @@
+关联的文章：
+
+- [一文读懂 SharedPreferences 的缺陷及一点点思考](https://juejin.cn/post/6932277268110639112)
+
 ## 一、引入 [![](https://jitpack.io/v/leavesCZY/KVHolder.svg)](https://jitpack.io/#leavesCZY/KVHolder)
 
 ```groovy
