@@ -1,142 +1,127 @@
+# 一、KVHolder
+
+一个基于 Kotlin 语法对 MMKV 进行封装的 key-value 存储库，简化了 MMKV 的使用步骤
+
 关联的文章：
 
 - [一文读懂 SharedPreferences 的缺陷及一点点思考](https://juejin.cn/post/6932277268110639112)
 
-## 一、引入 [![](https://jitpack.io/v/leavesCZY/KVHolder.svg)](https://jitpack.io/#leavesCZY/KVHolder)
+# 二、导入依赖
 
-```groovy
-allprojects {
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.leavesczy/kvholder.svg)](https://central.sonatype.com/artifact/io.github.leavesczy/kvholder)
+
+```kotlin
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        maven { url "https://jitpack.io" }
+        google()
+        mavenCentral()
     }
 }
 
 dependencies {
-    implementation 'com.github.leavesCZY:KVHolder:latestVersion'
+    implementation("io.github.leavesczy:kvholder:latestVersion")
 }
 ```
 
-## 二、使用
+# 三、使用
 
-在应用启动时先进行初始化
+先进行初始化，指定数据的存储目录和日志级别
 
 ```kotlin
-KVHolder.init(Context)
+private fun initKVHolder(context: Context) {
+    KVHolder.init(
+        context = context,
+        rootDir = context.filesDir.absolutePath + "/mmkv",
+        logLevel = KVLogLevel.LevelWarning
+    )
+}
 ```
 
-根据项目实际需求来定义数据范围。例如，你可以将应用内所有需要存储的键值对数据分为三类：**用户强关联数据、应用配置数据、不可二次变更的数据**
-。每一类数据的存储区域各不相同，互不影响。进行数据分组的好处就在于可以根据需要来清除特定数据，例如当用户退登后我们应该只清除 UserKVHolder，PreferenceKVHolder 和
-FinalKVHolder 则可以一直保留
+然后，根据项目的实际情况来定义数据分组 keyGroup，每一类数据的存储区域各不相同，互不影响
+
+例如，应用内所有的键值对大致可以分为两类：和用户强关联的数据 UserKVHolder、应用的配置项 PreferenceKVHolder。进行数据分组的好处就在于可以根据需要来清除特定数据。例如，当用户退登后，我们可以只清除 UserKVHolder，PreferenceKVHolder 则可以一直保留
 
 ```kotlin
-//和用户强绑定的数据，在退出登录时需要全部清除，例如 UserBean
-//设置 encryptKey 以便加密存储
-private val UserKVHolder: IKVHolder = MMKVKVHolder("user", "加密key")
+//设置 encryptKey 以进行加密存储
+//该值可以自由定义，但设置后不能再次修改，否则数据将丢失
+private val UserKVHolder = MMKVKVHolder(
+    keyGroup = "user",
+    encryptKey = "encryptKey"
+)
 
-//和用户不强关联的数据，在退出登录时无需清除，例如夜间模式、字体大小等
-private val PreferenceKVHolder: IKVHolder = MMKVKVHolder("preference")
-
-//用于存储不会二次变更只用于历史溯源的数据，例如应用首次安装的时间、版本号、版本名等
-private val FinalKVHolder: IKVHolder = MMKVKVFinalHolder("final")
+private val PreferenceKVHolder = MMKVKVHolder(
+    keyGroup = "preference"
+)
 ```
 
-之后我们就可以利用 Kotlin 强大的语法特性来定义键值对了
+之后，我们需要声明一个类来实现 IKVHolder 接口，在该类中定义的属性值也即要存储的键值对，key 值和属性名保持一致
 
-例如，对于和用户强关联的数据，每个键值对都定义为 UserKV 的一个属性字段，键值对的含义和作用通过属性名来进行标识，且键值对的 key 必须和属性名保持一致，这样可以避免 key 值重复。每个
-getValue 操作也都支持设置默认值。IKVHolder 内部通过 Gson 来实现序列化和反序列化，这样 UserKV 就可以直接存储 JavaBean、JavaBeanList，Map
-等数据结构了
+除了支持基本数据类型外，也支持 Parcelable 类型和普通的 Model 类，KVHolder 内部通过 Gson 来序列化和反序列化 Model 类
 
 ```kotlin
-data class UserBean(val name: String, val blog: String)
-
 object UserKV : IKVHolder by UserKVHolder {
 
-    var name: String
-        get() = get("name", "")
-        set(value) = set("name", value)
+    var intValue by int(defaultValue = -1)
 
-    var blog: String
-        get() = get("blog", "")
-        set(value) = set("blog", value)
+    var longValue by long(defaultValue = -1L)
 
-    var userBean: UserBean?
-        get() = getBeanOrNull("userBean")
-        set(value) = set("userBean", value)
+    var floatValue by float(defaultValue = -1f)
 
-    var userBeanOfDefault: UserBean
-        get() = getBeanOrDefault(
-            "userBeanOfDefault",
-            UserBean("业志陈", "https://juejin.cn/user/923245496518439")
+    var doubleValue by double(defaultValue = -1.0)
+
+    var booleanValue by boolean(defaultValue = false)
+
+    var stringValue by string(defaultValue = "")
+
+    var parcelableValue by parcelable(
+        clazz = ParcelizeModel::class.java,
+        defaultValue = ParcelizeModel(
+            name = "default",
+            age = 0
         )
-        set(value) = set("userBeanOfDefault", value)
+    )
 
-    var userBeanList: List<UserBean>
-        get() = getBean("userBeanList")
-        set(value) = set("userBeanList", value)
+    var parcelableValueNullEnabled by parcelable(clazz = ParcelizeModel::class.java)
 
-    var map: Map<Int, String>
-        get() = getBean("map")
-        set(value) = set("map", value)
+    var jsonValue by json(
+        clazz = JsonModel::class.java,
+        defaultValue = JsonModel(
+            name = "default",
+            age = 0
+        )
+    )
+
+    var jsonValueNullEnabled by json(clazz = JsonModel::class.java)
 
 }
 
 object PreferenceKV : IKVHolder by PreferenceKVHolder {
 
-    var appTheme: String
-        get() = get("appTheme", "day")
-        set(value) = set("appTheme", value)
+    var parcelableValue by parcelable(
+        clazz = ParcelizeModel::class.java,
+        defaultValue = ParcelizeModel(
+            name = "default",
+            age = 0
+        )
+    )
 
-}
-
-object FinalKV : IKVHolder by FinalKVHolder {
-
-    fun init() {
-        toString()
-    }
-
-    var firstInstallTime: Long
-        get() = get("firstInstallTime", 0L)
-        private set(value) {
-            set("firstInstallTime", value)
-        }
-    
-    init {
-        firstInstallTime = System.currentTimeMillis()
-    }
+    var parcelableValueNullEnabled by parcelable(clazz = ParcelizeModel::class.java)
 
 }
 ```
 
-此外，我们也可以在 setValue 方法中对 value 进行校验，避免无效值
+之后我们在存取键值对时，就相当于在直接读写 UserKV 的属性值，在易用性和可读性上相比 SharedPreferences 都有很大的提升，且完全屏蔽了具体的存储实现逻辑
 
 ```kotlin
-object UserKV : IKVHolder by UserKVHolder {
+UserKV.intValue = 1
+val intValue = UserKV.intValue
 
-    var age: Int
-        get() = get("age", 0)
-        set(value) {
-            if (value <= 0) {
-                return
-            }
-            set("age", value)
-        }
+UserKV.jsonValue = JsonModel(
+    name = "leavesCZY",
+    age = 35
+)
+val userName = UserKV.jsonValue.name
 
-}
-```
-
-之后我们在存取值时，就相当于在直接读写 UserKV 的属性值，也支持动态指定 Key 进行赋值取值，在易用性和可读性上相比 SharedPreferences
-都有很大的提升，且对于外部来说完全屏蔽了具体的存储实现逻辑
-
-```kotlin
-//存值
-UserKV.name = "业志陈"
-UserKV.blog = "https://juejin.cn/user/923245496518439"
-
-//取值
-val name = UserKV.name
-val blog = UserKV.blog
-
-//动态指定 Key 进行赋值和取值
-UserKV.set("name", "业志陈")
-val name = UserKV.get("name", "")
+UserKV.clear()
 ```
